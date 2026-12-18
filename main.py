@@ -10,6 +10,7 @@ from tkinter import ttk, messagebox
 import math
 import sympy as sp
 from fixed_point import FixedPointSolver
+from bisection import BisectionSolver
 
 # ---------------------------------------------------------------
 # SECTION 1: MATHEMATICAL EXPRESSION INPUT
@@ -48,7 +49,9 @@ def make_function(expression_text):
         if expression.free_symbols - {x_symbol}:
             raise ValueError("Only the variable x is allowed.")
 
-        return sp.lambdify(x_symbol, expression, modules=["math"])
+        func = sp.lambdify(x_symbol, expression, modules=["math"])
+        func._sympy_expr = expression
+        return func
 
     except Exception as error:
         raise ValueError(f"Invalid expression: {error}") from error
@@ -112,19 +115,8 @@ def make_result(root=None, iterations=0, error=None,
 
 
 def check_bisection(function, a, b):
-    """STUDENT TODO: Decide whether Bisection can be used on [a, b].
-
-    Check that:
-      1. a < b and the endpoints are valid finite numbers.
-      2. f(a) and f(b) are defined and finite.
-      3. An endpoint root is handled correctly, OR f(a)*f(b) < 0.
-      4. Continuity on [a,b] is justified (not just assumed from samples).
-
-    If continuity cannot be established, return "Cannot Verify".
-    Return (bool, status, explanation).
-    """
-    # TODO: Write the Bisection applicability check here.
-    raise NotImplementedError("Student task: implement check_bisection().")
+    """Decide whether Bisection can be used on [a, b]."""
+    return BisectionSolver(function, a, b).check_bisection(function, a, b)
 
 
 def check_false_position(function, a, b):
@@ -157,25 +149,10 @@ def check_false_position(function, a, b):
 
 
 def bisection_method(function, a, b, tolerance, max_iterations):
-    """
-    TODO - STUDENT TASK: Implement the Bisection Method.
-
-    Mathematical idea:
-        midpoint = (a + b) / 2
-
-    Suggested steps:
-        1. Evaluate f(a) and f(b).
-        2. If an endpoint is a root, return it.
-        3. Calculate the midpoint c.
-        4. Evaluate f(c).
-        5. Keep the half-interval where the sign changes.
-        6. Calculate the approximate error and save the iteration.
-        7. Stop when the error is within tolerance or f(c) == 0.
-
-    Return the standard result dictionary using make_result().
-    """
-    # Students implement the algorithm here.
-    raise NotImplementedError("Student task: implement Bisection Method.")
+    """Run the Bisection Method on [a, b] via BisectionSolver."""
+    return BisectionSolver(function, a, b, max_iter=max_iterations).bisection_method(
+        function, a, b, tolerance, max_iterations
+    )
 
 
 def false_position_method(function, a, b, tolerance, max_iterations):
