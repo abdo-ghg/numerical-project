@@ -11,6 +11,7 @@ import math
 import sympy as sp
 from fixed_point import FixedPointSolver
 from bisection import BisectionSolver
+from false_position import FalsePositionSolver
 
 # ---------------------------------------------------------------
 # SECTION 1: MATHEMATICAL EXPRESSION INPUT
@@ -128,9 +129,7 @@ def check_false_position(function, a, b):
 
     Return (bool, status, explanation).
     """
-    # TODO: Write the False Position applicability check here.
-    raise NotImplementedError("Student task: implement check_false_position().")
-
+    return FalsePositionSolver(function, a, b).check_false_position(function, a, b)
 
 
 
@@ -156,13 +155,10 @@ def bisection_method(function, a, b, tolerance, max_iterations):
 
 
 def false_position_method(function, a, b, tolerance, max_iterations):
-    """
-    TODO - STUDENT TASK: Implement the False Position Method.
-
-
-    """
-    # TODO: Write the False Position algorithm here.
-    raise NotImplementedError("Student task: implement False Position Method.")
+    """Run the False Position Method on [a, b] via FalsePositionSolver."""
+    return FalsePositionSolver(function, a, b, max_iter=max_iterations).false_position_method(
+        function, a, b, tolerance, max_iterations
+    )
 
 
 
