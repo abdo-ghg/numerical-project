@@ -12,6 +12,7 @@ import sympy as sp
 from fixed_point import FixedPointSolver
 from bisection import BisectionSolver
 from false_position import FalsePositionSolver
+from compare_all_methods import compare_all_methods as _compare_all_methods
 
 # ---------------------------------------------------------------
 # SECTION 1: MATHEMATICAL EXPRESSION INPUT
@@ -156,7 +157,8 @@ def bisection_method(function, a, b, tolerance, max_iterations):
 
 def false_position_method(function, a, b, tolerance, max_iterations):
     """Run the False Position Method on [a, b] via FalsePositionSolver."""
-    return FalsePositionSolver(function, a, b, max_iter=max_iterations).false_position_method(
+    d = max(1, round(-math.log10(tolerance))) if 0 < tolerance < 1 else 4
+    return FalsePositionSolver(function, a, b, d=d, max_iter=max_iterations).false_position_method(
         function, a, b, tolerance, max_iterations
     )
 
@@ -238,14 +240,8 @@ def solve_selected_method(method_name, data):
 
 
 def compare_all_methods(data):
-    # TODO: Implement the automatic validation, execution,
-    # comparison, and recommendation process.
-    #
-    # Expected return:
-    #     results: list of result dictionaries
-    #     explanation: text shown in the GUI
-    #
-    raise NotImplementedError("Student task: implement Compare All Methods.")
+    """Run automatic validation, execution, comparison, and recommendation."""
+    return _compare_all_methods(data)
 
 
 # ---------------------------------------------------------------
@@ -263,6 +259,7 @@ class NumericalMethodsApp(tk.Tk):
         self.title("Intelligent Numerical Methods Solver")
         self.geometry("1120x760")
         self.minsize(950, 650)
+        self._row_results = {}
         self._build_gui()
 
     def _build_gui(self):
@@ -377,6 +374,7 @@ class NumericalMethodsApp(tk.Tk):
                 col, width=column_widths[col], anchor="center"
             )
         self.result_table.pack(fill="x")
+        self.result_table.bind("<<TreeviewSelect>>", self._on_result_selected)
 
         # Explanation messages and iteration history.
         bottom = ttk.Frame(result_frame)
@@ -390,13 +388,13 @@ class NumericalMethodsApp(tk.Tk):
         self.message_box = tk.Text(message_frame, height=10, wrap="word")
         self.message_box.pack(fill="both", expand=True)
 
-        history_frame = ttk.LabelFrame(
+        self.history_frame = ttk.LabelFrame(
             bottom, text="Iteration Details", padding=8
         )
-        history_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
+        self.history_frame.pack(side="left", fill="both", expand=True, padx=(5, 0))
 
         self.history_table = ttk.Treeview(
-            history_frame,
+            self.history_frame,
             columns=("iteration", "approximation", "error"),
             show="headings", height=10
         )
@@ -489,53 +487,110 @@ class NumericalMethodsApp(tk.Tk):
         except Exception as error:
             messagebox.showerror("Input Error", str(error))
 
+    def _show_history(self, result):
+        """Populate the Iteration Details table for the given method result."""
+        for item in self.history_table.get_children():
+            self.history_table.delete(item)
+
+        if not result:
+            self.history_frame.config(text="Iteration Details")
+            return
+
+        method_name = result.get("method", "")
+        self.history_frame.config(
+            text=f"Iteration Details — {method_name}" if method_name else "Iteration Details"
+        )
+        for row in result.get("history", []):
+            self.history_table.insert(
+                "", "end",
+                values=(
+                    row.get("iteration", "—"),
+                    row.get("approximation", "—"),
+                    row.get("error", "—"),
+                )
+            )
+
+    def _on_result_selected(self, _event=None):
+        """Update Iteration Details when the user selects a row in Method Results."""
+        selection = self.result_table.selection()
+        if not selection:
+            return
+        result = self._row_results.get(selection[0])
+        if result is not None:
+            self._show_history(result)
+
     def _display_results(self, results, explanation):
         """Clear old output and display new result rows and iteration history."""
 
         for table in (self.result_table, self.history_table):
             for item in table.get_children():
                 table.delete(item)
+        self._row_results = {}
 
         self.message_box.delete("1.0", "end")
         self.message_box.insert("1.0", explanation or "No additional messages.")
 
+        row_items = []
         for result in results:
-            self.result_table.insert(
+            status = result.get("status", "")
+            root_val = result.get("root")
+            iters_val = result.get("iterations")
+            err_val = result.get("error")
+
+            item_id = self.result_table.insert(
                 "", "end",
                 values=(
                     result.get("method", ""),
                     result.get("applicability", ""),
-                    result.get("root", "—"),
-                    result.get("iterations", "—"),
-                    result.get("error", "—"),
-                    result.get("status", ""),
+                    "—" if root_val is None else root_val,
+                    "—" if (iters_val is None or status == "Not Run") else iters_val,
+                    "—" if err_val is None else err_val,
+                    status,
                 )
             )
+            self._row_results[item_id] = result
+            row_items.append((item_id, result))
 
-        # Display history for the first converged method.
-        # In automatic mode, students may improve this to let the user
-        # select which method's history should appear.
-        successful = next(
-            (r for r in results if r.get("status") == "Converged"), None
-        )
-        if successful:
-            for row in successful.get("history", []):
-                self.history_table.insert(
-                    "", "end",
-                    values=(
-                        row.get("iteration"),
-                        row.get("approximation"),
-                        row.get("error"),
-                    )
-                )
+        # Display history for the best (recommended) converged method by default;
+        # users can click any row in Method Results to view its iteration table.
+        converged = [
+            (item_id, r) for item_id, r in row_items
+            if r.get("status") == "Converged"
+        ]
+        if converged:
+            default_item, default_result = min(
+                converged,
+                key=lambda pair: (
+                    pair[1].get("iterations") if pair[1].get("iterations") is not None else float("inf"),
+                    pair[1].get("error") if pair[1].get("error") is not None else float("inf"),
+                ),
+            )
+        else:
+            with_history = [
+                (item_id, r) for item_id, r in row_items if r.get("history")
+            ]
+            default_item, default_result = with_history[0] if with_history else (None, None)
 
-        self.status_var.set("Results updated. See the tables and explanation.")
+        if default_item is not None:
+            self.result_table.selection_set(default_item)
+            self._show_history(default_result)
+        else:
+            self._show_history(None)
+
+        if len(results) > 1:
+            self.status_var.set(
+                "Results updated. Click any method row to inspect its iteration details."
+            )
+        else:
+            self.status_var.set("Results updated. See the tables and explanation.")
 
     def _clear(self):
         """Remove previous results and messages from the screen."""
         for table in (self.result_table, self.history_table):
             for item in table.get_children():
                 table.delete(item)
+        self._row_results = {}
+        self.history_frame.config(text="Iteration Details")
 
         self.message_box.delete("1.0", "end")
         self.status_var.set("Results cleared.")
